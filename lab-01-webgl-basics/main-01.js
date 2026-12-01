@@ -7,7 +7,7 @@ function setupWebGL(canvas) {
     return null;
   }
 
-  // Viewport — піксельна область малювання
+  // Viewport — область малювання в canvas
   gl.viewport(0, 0, canvas.width, canvas.height);
 
   // Задаємо колір очищення, потім очищаємо колірний буфер цим кольором
