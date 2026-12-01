@@ -22,9 +22,13 @@ const vertexShaderSource = `
   attribute vec2 aPosition; // Позиція 
   attribute vec3 aColor; // Колір
   varying vec3 vColor; // Зміна кольору між вершинами
+  uniform float uAngle; // Кут повороту квадрата в радіанах
 
-  void main() { // Функція, яку WebGL виконує для кожної вершини
-    gl_Position = vec4(aPosition, 0.0, 1.0); // Позиція вершини: X, Y, Z=0 і W=1.
+  void main() {
+    float cosine = cos(uAngle);
+    float sine = sin(uAngle);
+    vec2 rotatedPosition = vec2(cosine * aPosition.x - sine * aPosition.y, sine * aPosition.x + cosine * aPosition.y); // Повертаємо позицію навколо центра координат (0, 0).
+    gl_Position = vec4(rotatedPosition, 0.0, 1.0); // Позиція повернутої вершини: X, Y, Z=0 і W=1.
     vColor = aColor; // Передаємо колір цієї вершини далі.
   }
 `;
@@ -91,9 +95,12 @@ function createShaderProgram(gl) {
 function drawColoredTriangle(gl) {
   const program = createShaderProgram(gl);
   const vertices = new Float32Array([
-     0.0,   0.65,    1.0,  0.25,  0.3,
-    -0.65, -0.55,    0.25, 0.85,  0.45,
-     0.65, -0.55,    0.25, 0.5,   1.0,
+    -0.35,  0.35, 1.0, 0.25, 0.3,
+    -0.35, -0.35, 0.25, 0.85, 0.45,
+     0.35, -0.35, 0.25, 0.5, 1.0,
+    -0.35,  0.35, 1.0, 0.25, 0.3,
+     0.35, -0.35, 0.25, 0.5, 1.0,
+     0.35,  0.35, 1.0, 0.8, 0.25,
   ]);
   const buffer = gl.createBuffer(); // Пам'ять для вершин
 
@@ -105,18 +112,25 @@ function drawColoredTriangle(gl) {
   const bytesPerFloat = Float32Array.BYTES_PER_ELEMENT;
   const stride = 5 * bytesPerFloat;
 
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer); // Активізує буфер
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW); // Копіюємо дані у буфер
   gl.useProgram(program);
 
   // Отримуємо індекси атрибутів вершинного шейдера
   const positionLocation = gl.getAttribLocation(program, "aPosition");
   const colorLocation = gl.getAttribLocation(program, "aColor");
+  const angleLocation = gl.getUniformLocation(program, "uAngle"); // Знаходимо uniform, через який передаватимемо кут повороту.
 
   if (positionLocation < 0 || colorLocation < 0) {
     gl.deleteBuffer(buffer);
     gl.deleteProgram(program);
     throw new Error("Не вдалося знайти атрибути вершинного шейдера.");
+  }
+
+  if (angleLocation === null) {
+    gl.deleteBuffer(buffer);
+    gl.deleteProgram(program);
+    throw new Error("Не вдалося знайти uniform кута повороту.");
   }
 
   // Покажчики пояснюють, де в буфері WebGL знайти позицію та колір
@@ -126,11 +140,15 @@ function drawColoredTriangle(gl) {
   gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, stride, 2 * bytesPerFloat);
   gl.enableVertexAttribArray(colorLocation);
 
-  // gl.TRIANGLES бере кожні три вершини як один трикутник
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-  gl.deleteBuffer(buffer);
-  gl.deleteProgram(program);
+  function render(time) {
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(angleLocation, time * 0.001); // Передача кута
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render); // Перший кадр
 }
 
 // Запускаємо налаштування після завантаження сторінки
@@ -148,7 +166,7 @@ window.onload = function () {
 
   try {
     drawColoredTriangle(gl);
-    status.textContent = "Кольоровий трикутник намальовано.";
+    status.textContent = "Квадрат із двох трикутників обертається навколо центра.";
   } catch (error) {
     status.textContent = `Не вдалося намалювати трикутник: ${error.message}`;
     console.error(error);
