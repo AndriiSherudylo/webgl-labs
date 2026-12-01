@@ -23,7 +23,7 @@ const vertexShaderSource = `
   attribute vec3 aColor; // Колір
   varying vec3 vColor; // Зміна кольору між вершинами
 
-  void main() { // Функція, яку WebGL виконує для кожної вершини.
+  void main() { // Функція, яку WebGL виконує для кожної вершини
     gl_Position = vec4(aPosition, 0.0, 1.0); // Позиція вершини: X, Y, Z=0 і W=1.
     vColor = aColor; // Передаємо колір цієї вершини далі.
   }
@@ -35,7 +35,7 @@ const fragmentShaderSource = `
   varying vec3 vColor; // Отримуємо інтерпольований колір із вершинного шейдера.
 
   void main() {
-    gl_FragColor = vec4(vColor, 1.0); // Виводимо RGB-колір фрагмента з повною непрозорістю.
+    gl_FragColor = vec4(vColor, 1.0); // Виводимо RGB-колір фрагмента.
   }
 `;
 
@@ -73,7 +73,7 @@ function createShaderProgram(gl) {
   gl.attachShader(program, vertexShader);
   gl.attachShader(program, fragmentShader);
 
-  gl.linkProgram(program);
+  gl.linkProgram(program); // З'єднуємо шейдери в програму
 
   gl.deleteShader(vertexShader); // Після з'єднання шейдери можна видалити
   gl.deleteShader(fragmentShader);
@@ -140,7 +140,7 @@ window.onload = function () {
   const status = document.getElementById("status");
   const gl = setupWebGL(canvas);
 
-  // Якщо контекст недоступний
+  // Контекст недоступний
   if (!gl) {
     status.textContent = "Не вдалося створити WebGL-контекст у цьому браузері.";
     return;
