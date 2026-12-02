@@ -23,12 +23,13 @@ const vertexShaderSource = `
   attribute vec3 aColor; // Колір
   varying vec3 vColor; // Зміна кольору між вершинами
   uniform float uAngle; // Кут повороту квадрата в радіанах
+  uniform vec2 uOffset; // Зміщення фігури: квадрат лишається в центрі, а зірка розташовується поруч.
 
   void main() {
     float cosine = cos(uAngle);
     float sine = sin(uAngle);
     vec2 rotatedPosition = vec2(cosine * aPosition.x - sine * aPosition.y, sine * aPosition.x + cosine * aPosition.y); // Повертаємо позицію навколо центра координат (0, 0).
-    gl_Position = vec4(rotatedPosition, 0.0, 1.0); // Позиція повернутої вершини: X, Y, Z=0 і W=1.
+    gl_Position = vec4(rotatedPosition + uOffset, 0.0, 1.0); // Додаємо зміщення після повороту; X, Y задають позицію, Z=0 і W=1.
     vColor = aColor; // Передаємо колір цієї вершини далі.
   }
 `;
@@ -95,12 +96,24 @@ function createShaderProgram(gl) {
 function drawColoredTriangle(gl) {
   const program = createShaderProgram(gl);
   const vertices = new Float32Array([
-    -0.35,  0.35, 1.0, 0.25, 0.3,
+    -0.35,  0.35, 1.0, 0.25, 0.3, // Квадрат
     -0.35, -0.35, 0.25, 0.85, 0.45,
      0.35, -0.35, 0.25, 0.5, 1.0,
     -0.35,  0.35, 1.0, 0.25, 0.3,
      0.35, -0.35, 0.25, 0.5, 1.0,
      0.35,  0.35, 1.0, 0.8, 0.25,
+    0.0, 0.0, 1.0, 0.9, 0.35, // Зірка
+    0.0, 0.18, 1.0, 0.45, 0.35,
+    0.0705, 0.0971, 0.95, 0.7, 0.3,
+    0.1712, 0.0556, 0.35, 0.8, 1.0,
+    0.1141, -0.0371, 0.45, 0.9, 0.8,
+    0.1058, -0.1456, 0.45, 0.65, 1.0,
+    0.0, -0.12, 0.9, 0.5, 0.8,
+    -0.1058, -0.1456, 1.0, 0.45, 0.55,
+    -0.1141, -0.0371, 0.65, 0.55, 1.0,
+    -0.1712, 0.0556, 0.35, 0.9, 0.8,
+    -0.0705, 0.0971, 1.0, 0.75, 0.35,
+    0.0, 0.18, 1.0, 0.45, 0.35,
   ]);
   const buffer = gl.createBuffer(); // Пам'ять для вершин
 
@@ -120,6 +133,7 @@ function drawColoredTriangle(gl) {
   const positionLocation = gl.getAttribLocation(program, "aPosition");
   const colorLocation = gl.getAttribLocation(program, "aColor");
   const angleLocation = gl.getUniformLocation(program, "uAngle"); // Знаходимо uniform, через який передаватимемо кут повороту.
+  const offsetLocation = gl.getUniformLocation(program, "uOffset"); // Знаходимо uniform, яким розміщуватимемо квадрат і рухатимемо зірку.
 
   if (positionLocation < 0 || colorLocation < 0) {
     gl.deleteBuffer(buffer);
@@ -133,6 +147,12 @@ function drawColoredTriangle(gl) {
     throw new Error("Не вдалося знайти uniform кута повороту.");
   }
 
+  if (offsetLocation === null) { // Перевіряємо, чи знайшовся uniform зміщення фігур.
+    gl.deleteBuffer(buffer); // Звільняємо буфер, якщо потрібний параметр шейдера відсутній.
+    gl.deleteProgram(program); // Звільняємо програму шейдерів перед виходом з помилкою.
+    throw new Error("Не вдалося знайти uniform зміщення фігури."); // Повідомляємо, чому сцена не може бути намальована.
+  }
+
   // Покажчики пояснюють, де в буфері WebGL знайти позицію та колір
   gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, stride, 0); // Опис читання даних з буфера: 2 числа на вершину, тип float, не нормалізовані, stride = 5 чисел, початок з 0
   gl.enableVertexAttribArray(positionLocation); // Вмикаємо атрибут позиції
@@ -143,8 +163,12 @@ function drawColoredTriangle(gl) {
 
   function render(time) {
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform1f(angleLocation, time * 0.001); // Передача кута
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.uniform1f(angleLocation, time * 0.001); // Передаємо з часом зростаючий кут, щоб квадрат крутився.
+    gl.uniform2f(offsetLocation, 0.0, 0.0); // Залишаємо квадрат у центрі canvas.
+    gl.drawArrays(gl.TRIANGLES, 0, 6); // Малюємо квадрат із перших шести вершин, тобто з двох трикутників.
+    gl.uniform1f(angleLocation, 0.0); // Вимикаємо обертання для зірки.
+    gl.uniform2f(offsetLocation, 0.72, Math.sin(time * 0.0015) * 0.22); // Розташовуємо зірку праворуч і плавно рухаємо її вгору-вниз.
+    gl.drawArrays(gl.TRIANGLE_FAN, 6, 12); // Малюємо зірку режимом TRIANGLE_FAN: беремо її центр і 11 точок контуру.
     requestAnimationFrame(render);
   }
 
@@ -166,7 +190,7 @@ window.onload = function () {
 
   try {
     drawColoredTriangle(gl);
-    status.textContent = "Квадрат із двох трикутників обертається навколо центра.";
+    status.textContent = "Квадрат обертається по центру; зірка рухається поруч."; // Пояснюємо, що обидві фігури одночасно присутні на сцені.
   } catch (error) {
     status.textContent = `Не вдалося намалювати трикутник: ${error.message}`;
     console.error(error);
