@@ -17,7 +17,8 @@ function createShader(gl, type, source) {
 
 const canvas = document.getElementById("glcanvas"); // Canvas
 const statusElement = document.getElementById("status"); // Текстовий елемент
-const clearButton = document.getElementById("clearButton"); // Кнопку для очищення
+const clearButton = document.getElementById("clearButton"); // Кнопка для очищення
+const colorPicker = document.getElementById("colorPicker"); // Елемент для вибору кольору 
 const gl = canvas.getContext("webgl"); // Отримуємо WebGL-контекст для команд малювання.
 
 if (!gl) {
@@ -26,15 +27,19 @@ if (!gl) {
   try {
     const vertexShaderSource = `
       attribute vec2 aPosition;
+      attribute vec3 aColor; // RGB-колір кожної вершини з буфера
+      varying vec3 vColor;
       void main() {
         gl_Position = vec4(aPosition, 0.0, 1.0);
         gl_PointSize = 12.0; // Розмір точки у пікселях.
+        vColor = aColor;
       }
     `;
     const fragmentShaderSource = `
       precision mediump float;
+      varying vec3 vColor; // Колір точки, який передаємо з вершинного шейдера
       void main() {
-        gl_FragColor = vec4(1.0, 0.55, 0.2, 1.0);
+        gl_FragColor = vec4(vColor, 1.0); // Отриманий RGB-колір
       }
     `;
 
@@ -58,12 +63,18 @@ if (!gl) {
     }
 
     const positionLocation = gl.getAttribLocation(program, "aPosition"); // Атрибут координат у вершинному шейдері.
-    if (positionLocation < 0) {
+    const colorLocation = gl.getAttribLocation(program, "aColor"); // Атрибут кольору у вершинному шейдері.
+    if (positionLocation < 0) { // Чи є атрибут координат
       gl.deleteProgram(program);
       throw new Error("Не вдалося знайти атрибут координат точки.");
     }
+    if (colorLocation < 0) { // Чи є атрибут кольору
+      gl.deleteProgram(program);
+      throw new Error("Не вдалося знайти атрибут кольору точки.");
+    }
+
     const buffer = gl.createBuffer(); // Буфер для координат усіх точок.
-    if (!buffer) {
+    if (!buffer) { // Чи є буфер
       gl.deleteProgram(program);
       throw new Error("Не вдалося створити буфер вершин.");
     }
@@ -73,14 +84,21 @@ if (!gl) {
     gl.clearColor(0.08, 0.12, 0.22, 1.0); // Колір фону
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer); // Робимо буфер координат активним.
-    gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0); // Кожна позиція складається з двох чисел.
-    gl.enableVertexAttribArray(positionLocation); // Дозволяємо вершинному шейдеру читати координати з буфера.
+
+    const bytesPerFloat = Float32Array.BYTES_PER_ELEMENT;
+    const stride = 5 * bytesPerFloat; // X, Y, R, G, B
+
+    // Читання X, Y, R, G, B
+    gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, stride, 0); // Координати
+    gl.enableVertexAttribArray(positionLocation); // Дозволяємо вершинному шейдеру читати координати з буфера
+    gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, stride, 2 * bytesPerFloat); // RGB
+    gl.enableVertexAttribArray(colorLocation); // Дозволяємо вершинному шейдеру читати RGB-кольори з буфера.
 
     function drawPoints() { // Очищаємо canvas і перемальовуємо всі збережені точки.
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer); // `gl.ARRAY_BUFFER` стосуватимуться саме цей буфер
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.DYNAMIC_DRAW); // Передаємо актуальні координати точок у GPU.
-      gl.drawArrays(gl.POINTS, 0, points.length / 2);
+      gl.drawArrays(gl.POINTS, 0, points.length / 5); // Малюємо по одній точці для кожного набору з п'яти чисел.
     }
 
     canvas.addEventListener("click", function (event) {
@@ -89,15 +107,20 @@ if (!gl) {
       const localY = event.clientY - rect.top; // У пікселях
       const x = (localX / rect.width) * 2 - 1; // -1 до 1
       const y = 1 - (localY / rect.height) * 2; // -1 до 1
-      points.push(x, y); // Нова точка
+
+      const red = parseInt(colorPicker.value.slice(1, 3), 16) / 255; // 0 до 1
+      const green = parseInt(colorPicker.value.slice(3, 5), 16) / 255; // 0 до 1
+      const blue = parseInt(colorPicker.value.slice(5, 7), 16) / 255; // 0 до 1
+
+      points.push(x, y, red, green, blue); // Нова точка
       drawPoints(); // Перемальовуємо canvas, щоб показати нову точку та зберегти попередні.
-      statusElement.textContent = `Створено точок: ${points.length / 2}`; // Показуємо кількість точок, які вже створені.
+      statusElement.textContent = `Створено точок: ${points.length / 5}`; // Показуємо кількість точок, які вже створені.
     });
 
     clearButton.addEventListener("click", function () {
       points.length = 0;
       drawPoints();
-      statusElement.textContent = `Створено точок: ${points.length / 2}`;
+      statusElement.textContent = `Створено точок: ${points.length / 5}`; // Показуємо нуль точок після очищення.
     });
 
     drawPoints();
