@@ -21,6 +21,7 @@ const clearButton = document.getElementById("clearButton"); // Кнопка дл
 const colorPicker = document.getElementById("colorPicker"); // Елемент для вибору кольору 
 const pointsModeButton = document.getElementById("pointsModeButton"); // Малювання точок
 const trianglesModeButton = document.getElementById("trianglesModeButton"); // Малювання трикутників
+const circlesModeButton = document.getElementById("circlesModeButton"); // Малювання кіл
 const gl = canvas.getContext("webgl"); // Отримуємо WebGL-контекст для команд малювання.
 
 if (!gl) {
@@ -83,7 +84,12 @@ if (!gl) {
 
     const points = []; // Координати
     const triangleVertices = []; // Вершини трикутників
+    const circleVertices = []; // Центри та контури всіх кіл
+    const circleRanges = []; // Початкова вершина й кількість вершин кожного кола
     let drawingMode = "points"; // Режим дефолту - точки
+    let pendingCircleCenter = null; // Тимчасово зберігаємо перший клік у режимі кола до вибору радіуса.
+    let pendingCirclePointOffset = -1; // Позиція тимчасового центра
+    const circleSegments = 32; // Кількість відрізків в колі
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.08, 0.12, 0.22, 1.0); // Колір фону
     gl.useProgram(program);
@@ -103,30 +109,36 @@ if (!gl) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer); // `gl.ARRAY_BUFFER` стосуватимуться саме цей буфер
 
       // Об'єднуємо точки й вершини трикутників, щоб завантажити всі фігури в один буфер.
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points.concat(triangleVertices)), gl.DYNAMIC_DRAW); // Передаємо актуальні координати точок у GPU
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points.concat(triangleVertices, circleVertices)), gl.DYNAMIC_DRAW); // Передаємо актуальні координати точок у GPU
       const pointCount = points.length / 5; // Кількість точок
       const triangleVertexCount = triangleVertices.length / 5; // Кількість вершин трикутників
       const completeTriangleVertexCount = Math.floor(triangleVertexCount / 3) * 3; // Кількість вершин повних трикутників
+      const circleVertexOffset = pointCount + triangleVertexCount; // Глобальний індекс першої вершини кіл після точок і трикутників.
       if (pointCount > 0) {
         gl.drawArrays(gl.POINTS, 0, pointCount); // Малюємо точки
       }
       if (completeTriangleVertexCount > 0) {
         gl.drawArrays(gl.TRIANGLES, pointCount, completeTriangleVertexCount); // Малюємо трикутники
       }
+      for (const circleRange of circleRanges) {
+        gl.drawArrays(gl.TRIANGLE_FAN, circleVertexOffset + circleRange.first, circleRange.count); // Малюємо кола
+      }
     }
 
     function updateStatus() {
-      const modeName = drawingMode === "points" ? "точки" : "трикутники";
-      const pointCount = points.length / 5;
+      const modeName = drawingMode === "points" ? "точки" : drawingMode === "triangles" ? "трикутники" : "кола";
+      const pointCount = points.length / 5 - (pendingCircleCenter === null ? 0 : 1); // Не рахуємо тимчасовий центр кола як окрему готову точку
       const triangleCount = Math.floor(triangleVertices.length / 15);
       const pendingVertexCount = triangleVertices.length / 5 % 3; // К-сть вершин без трикутника
-      statusElement.textContent = `Режим: ${modeName}; точок: ${pointCount}; трикутників: ${triangleCount}; вершин наступного трикутника: ${pendingVertexCount}/3`;
+      const pendingCircleMessage = pendingCircleCenter === null ? "" : "; очікується другий клік для визначення радіуса"; // Програма чекає на другий клік кола
+      statusElement.textContent = `Режим: ${modeName}; точок: ${pointCount}; трикутників: ${triangleCount}; кіл: ${circleRanges.length}; вершин наступного трикутника: ${pendingVertexCount}/3${pendingCircleMessage}`; // Показуємо режим і лічильники на сторінці.
     }
 
     pointsModeButton.addEventListener("click", function () {
       drawingMode = "points"; // Мод
       pointsModeButton.setAttribute("aria-pressed", "true");
       trianglesModeButton.setAttribute("aria-pressed", "false");
+      circlesModeButton.setAttribute("aria-pressed", "false");
       updateStatus(); // Оновлюємо повідомлення
     });
 
@@ -134,7 +146,16 @@ if (!gl) {
       drawingMode = "triangles"; // Мод
       trianglesModeButton.setAttribute("aria-pressed", "true");
       pointsModeButton.setAttribute("aria-pressed", "false");
+      circlesModeButton.setAttribute("aria-pressed", "false");
       updateStatus(); // Оновлюємо повідомлення
+    });
+
+    circlesModeButton.addEventListener("click", function () {
+      drawingMode = "circles";
+      circlesModeButton.setAttribute("aria-pressed", "true");
+      pointsModeButton.setAttribute("aria-pressed", "false");
+      trianglesModeButton.setAttribute("aria-pressed", "false");
+      updateStatus();
     });
 
     canvas.addEventListener("click", function (event) {
@@ -150,8 +171,43 @@ if (!gl) {
 
       if (drawingMode === "points") { // Мод
         points.push(x, y, red, green, blue); // Нова точка
-      } else { // Мод
-        triangleVertices.push(x, y, red, green, blue); // Нова вершина
+      } else {
+        if (drawingMode === "triangles") { // Мод
+          triangleVertices.push(x, y, red, green, blue); // Нова вершина
+        } else if (pendingCircleCenter === null) { // Мод
+          pendingCircleCenter = { x: x, y: y, localX: localX, localY: localY, red: red, green: green, blue: blue }; // Дані кола
+          pendingCirclePointOffset = points.length; // Позиція тимчасового центра
+          points.push(x, y, red, green, blue); // Тимчасовий центр це точка
+        } else { // Центр уже задано
+          points.splice(pendingCirclePointOffset, 5); // Тимчасовий центр вже не точка
+          const pixelRadiusX = localX - pendingCircleCenter.localX; // Горизонтальна відстань центр -> другий кліка в пікселях
+          const pixelRadiusY = localY - pendingCircleCenter.localY; // Вертикальна відстань центр -> другий кліка в пікселях
+          const pixelRadius = Math.sqrt(pixelRadiusX * pixelRadiusX + pixelRadiusY * pixelRadiusY); // Радіус у пікселях
+          const radiusX = (pixelRadius / rect.width) * 2; // Горизонтальна відстань центр -> другий кліка в -1 до 1
+          const radiusY = (pixelRadius / rect.height) * 2; // Вертикальна відстань центр -> другий кліка в -1 до 1
+          const circleFirstVertex = circleVertices.length / 5; // Початок нової послідовності вершин кола
+
+          circleVertices.push(
+            pendingCircleCenter.x, 
+            pendingCircleCenter.y, 
+            pendingCircleCenter.red, 
+            pendingCircleCenter.green, 
+            pendingCircleCenter.blue); // Центральна вершина віяла з кольором
+          for (let segment = 0; segment <= circleSegments; segment += 1) { // Створюємо точки контуру
+            const angle = (segment / circleSegments) * Math.PI * 2;
+            const circleX = pendingCircleCenter.x + Math.cos(angle) * radiusX; // X
+            const circleY = pendingCircleCenter.y + Math.sin(angle) * radiusY; // Y
+            circleVertices.push(
+              circleX, 
+              circleY, 
+              pendingCircleCenter.red, 
+              pendingCircleCenter.green, 
+              pendingCircleCenter.blue); // Додаємо вершину
+          }
+          circleRanges.push({ first: circleFirstVertex, count: circleSegments + 2 });
+          pendingCircleCenter = null; // Поточне коло завершене
+          pendingCirclePointOffset = -1; // Скидаємо індекс тимчасової точки центра
+        }
       }
       drawPoints(); // Перемальовуємо canvas, щоб показати нову точку та зберегти попередні.
       updateStatus(); // Оновлюємо повідомлення
@@ -160,6 +216,10 @@ if (!gl) {
     clearButton.addEventListener("click", function () {
       points.length = 0; // Видаляємо всі точки
       triangleVertices.length = 0; // Видаляємо всі вершини
+      circleVertices.length = 0; // Видаляємо центри та контури
+      circleRanges.length = 0; // Видаляємо діапазони кіл
+      pendingCircleCenter = null; // Скасовуємо незавершене коло
+      pendingCirclePointOffset = -1; // Скидаємо індекс тимчасового центра після очищення.
       drawPoints();
       updateStatus(); // Оновлюємо повідомлення
     });
