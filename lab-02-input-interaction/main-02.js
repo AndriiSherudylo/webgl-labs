@@ -15,8 +15,9 @@ function createShader(gl, type, source) {
   return shader;
 }
 
-const canvas = document.getElementById("glcanvas"); // Знаходимо canvas, у якому WebGL малюватиме точки.
-const statusElement = document.getElementById("status"); // Знаходимо текстовий елемент для повідомлень користувачу.
+const canvas = document.getElementById("glcanvas"); // Canvas
+const statusElement = document.getElementById("status"); // Текстовий елемент
+const clearButton = document.getElementById("clearButton"); // Кнопку для очищення
 const gl = canvas.getContext("webgl"); // Отримуємо WebGL-контекст для команд малювання.
 
 if (!gl) {
@@ -91,6 +92,12 @@ if (!gl) {
       points.push(x, y); // Нова точка
       drawPoints(); // Перемальовуємо canvas, щоб показати нову точку та зберегти попередні.
       statusElement.textContent = `Створено точок: ${points.length / 2}`; // Показуємо кількість точок, які вже створені.
+    });
+
+    clearButton.addEventListener("click", function () {
+      points.length = 0;
+      drawPoints();
+      statusElement.textContent = `Створено точок: ${points.length / 2}`;
     });
 
     drawPoints();
