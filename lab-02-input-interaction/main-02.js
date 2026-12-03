@@ -19,6 +19,8 @@ const canvas = document.getElementById("glcanvas"); // Canvas
 const statusElement = document.getElementById("status"); // Текстовий елемент
 const clearButton = document.getElementById("clearButton"); // Кнопка для очищення
 const colorPicker = document.getElementById("colorPicker"); // Елемент для вибору кольору 
+const pointsModeButton = document.getElementById("pointsModeButton"); // Малювання точок
+const trianglesModeButton = document.getElementById("trianglesModeButton"); // Малювання трикутників
 const gl = canvas.getContext("webgl"); // Отримуємо WebGL-контекст для команд малювання.
 
 if (!gl) {
@@ -80,6 +82,8 @@ if (!gl) {
     }
 
     const points = []; // Координати
+    const triangleVertices = []; // Вершини трикутників
+    let drawingMode = "points"; // Режим дефолту - точки
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.08, 0.12, 0.22, 1.0); // Колір фону
     gl.useProgram(program);
@@ -97,9 +101,41 @@ if (!gl) {
     function drawPoints() { // Очищаємо canvas і перемальовуємо всі збережені точки.
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer); // `gl.ARRAY_BUFFER` стосуватимуться саме цей буфер
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.DYNAMIC_DRAW); // Передаємо актуальні координати точок у GPU.
-      gl.drawArrays(gl.POINTS, 0, points.length / 5); // Малюємо по одній точці для кожного набору з п'яти чисел.
+
+      // Об'єднуємо точки й вершини трикутників, щоб завантажити всі фігури в один буфер.
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points.concat(triangleVertices)), gl.DYNAMIC_DRAW); // Передаємо актуальні координати точок у GPU
+      const pointCount = points.length / 5; // Кількість точок
+      const triangleVertexCount = triangleVertices.length / 5; // Кількість вершин трикутників
+      const completeTriangleVertexCount = Math.floor(triangleVertexCount / 3) * 3; // Кількість вершин повних трикутників
+      if (pointCount > 0) {
+        gl.drawArrays(gl.POINTS, 0, pointCount); // Малюємо точки
+      }
+      if (completeTriangleVertexCount > 0) {
+        gl.drawArrays(gl.TRIANGLES, pointCount, completeTriangleVertexCount); // Малюємо трикутники
+      }
     }
+
+    function updateStatus() {
+      const modeName = drawingMode === "points" ? "точки" : "трикутники";
+      const pointCount = points.length / 5;
+      const triangleCount = Math.floor(triangleVertices.length / 15);
+      const pendingVertexCount = triangleVertices.length / 5 % 3; // К-сть вершин без трикутника
+      statusElement.textContent = `Режим: ${modeName}; точок: ${pointCount}; трикутників: ${triangleCount}; вершин наступного трикутника: ${pendingVertexCount}/3`;
+    }
+
+    pointsModeButton.addEventListener("click", function () {
+      drawingMode = "points"; // Мод
+      pointsModeButton.setAttribute("aria-pressed", "true");
+      trianglesModeButton.setAttribute("aria-pressed", "false");
+      updateStatus(); // Оновлюємо повідомлення
+    });
+
+    trianglesModeButton.addEventListener("click", function () {
+      drawingMode = "triangles"; // Мод
+      trianglesModeButton.setAttribute("aria-pressed", "true");
+      pointsModeButton.setAttribute("aria-pressed", "false");
+      updateStatus(); // Оновлюємо повідомлення
+    });
 
     canvas.addEventListener("click", function (event) {
       const rect = canvas.getBoundingClientRect(); // Межі canvas відносно вікна браузера.
@@ -112,15 +148,20 @@ if (!gl) {
       const green = parseInt(colorPicker.value.slice(3, 5), 16) / 255; // 0 до 1
       const blue = parseInt(colorPicker.value.slice(5, 7), 16) / 255; // 0 до 1
 
-      points.push(x, y, red, green, blue); // Нова точка
+      if (drawingMode === "points") { // Мод
+        points.push(x, y, red, green, blue); // Нова точка
+      } else { // Мод
+        triangleVertices.push(x, y, red, green, blue); // Нова вершина
+      }
       drawPoints(); // Перемальовуємо canvas, щоб показати нову точку та зберегти попередні.
-      statusElement.textContent = `Створено точок: ${points.length / 5}`; // Показуємо кількість точок, які вже створені.
+      updateStatus(); // Оновлюємо повідомлення
     });
 
     clearButton.addEventListener("click", function () {
-      points.length = 0;
+      points.length = 0; // Видаляємо всі точки
+      triangleVertices.length = 0; // Видаляємо всі вершини
       drawPoints();
-      statusElement.textContent = `Створено точок: ${points.length / 5}`; // Показуємо нуль точок після очищення.
+      updateStatus(); // Оновлюємо повідомлення
     });
 
     drawPoints();
