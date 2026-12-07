@@ -3,15 +3,48 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Модульна контрольна робота 1</title>
+  <title>Модульна контрольна робота 1 — Анімовані ініціали</title>
+  <style>
+    body {
+      display: grid;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      box-sizing: border-box;
+      place-content: center;
+      gap: 16px;
+      background: #071124;
+      color: #f2f5ff;
+      font-family: Arial, sans-serif;
+    }
+
+    p {
+      margin: 0;
+      text-align: center;
+    }
+
+    a {
+      justify-self: start;
+      width: min(calc(100vw - 48px), 960px);
+      color: #9dc8ff;
+    }
+
+    canvas {
+      display: block;
+      width: min(calc(100vw - 48px), 960px);
+      height: auto;
+      border: 1px solid #263857;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px #0006;
+    }
+  </style>
 </head>
 <body>
   <a href="../index.html">Повернутися до меню</a>
-  <h1>Модульна контрольна робота 1</h1>
-  <canvas id="glcanvas" width="640" height="480">
+  <canvas id="glcanvas" width="960" height="600">
     Браузер не підтримує елемент canvas.
   </canvas>
-  <p id="status" role="status">Очікування завдання.</p>
+  <p id="status" role="status">Ініціалізація WebGL...</p>
   <script src="main-mkr-01.js" defer></script>
 </body>
 </html>
