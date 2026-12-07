@@ -239,12 +239,19 @@ if (!gl) {
     gl.uniform1f(aspectLocation, canvas.width / canvas.height);
 
     // Центр, напрямок і швидкість обертання літер
+    let animationStartTime = null;
+
     function render(time) {
+      if (animationStartTime === null) {
+        animationStartTime = time;
+      }
+
+      const elapsedTime = time - animationStartTime;
       gl.clear(gl.COLOR_BUFFER_BIT);
 
       for (const letter of letters) {
         gl.uniform2f(centerLocation, letter.center[0], letter.center[1]);
-        gl.uniform1f(angleLocation, time * letter.speed * letter.direction);
+        gl.uniform1f(angleLocation, elapsedTime * letter.speed * letter.direction);
         gl.uniform1f(scaleLocation, 0.6);
         gl.drawArrays(gl.TRIANGLES, letter.first, letter.count);
       }
