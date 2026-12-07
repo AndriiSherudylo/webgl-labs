@@ -3,15 +3,46 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Модульна контрольна робота 2</title>
+  <title>Модульна контрольна робота 2 — літера Ш</title>
+  <style>
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-content: center;
+      gap: 16px;
+      padding: 24px;
+      box-sizing: border-box;
+      background: #09111f;
+      color: #edf4ff;
+      font-family: Arial, sans-serif;
+    }
+
+    a {
+      color: #a8cfff;
+    }
+
+    p {
+      margin: 0;
+      text-align: center;
+    }
+
+    canvas {
+      display: block;
+      width: min(calc(100vw - 48px), 800px);
+      height: auto;
+      border: 1px solid #345070;
+      border-radius: 12px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    }
+  </style>
 </head>
 <body>
   <a href="../index.html">Повернутися до меню</a>
-  <h1>Модульна контрольна робота 2</h1>
-  <canvas id="glcanvas" width="640" height="480">
+  <canvas id="glcanvas" width="800" height="600">
     Браузер не підтримує елемент canvas.
   </canvas>
-  <p id="status" role="status">Очікування завдання.</p>
+  <p id="status" role="status">Ініціалізація WebGL...</p>
   <script src="main-mkr-02.js" defer></script>
 </body>
 </html>
