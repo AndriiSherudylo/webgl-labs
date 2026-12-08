@@ -3,8 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <title>Лабораторна робота 3</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 24px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 640px;
+      height: auto;
+      border: 1px solid #777;
+    }
+  </style>
 </head>
 <body>
-  <a href="../index.html">Повернутися до меню лабораторних робіт</a>
+  <main>
+    <a href="../index.html">Повернутися до меню лабораторних робіт</a>
+    <h1> Проекції та перетворення</h1>
+    <canvas id="webgl-canvas" width="640" height="480" aria-label="Полотно WebGL"></canvas>
+    <p id="status" role="status">Ініціалізація WebGL…</p>
+  </main>
+  <script src="main-03.js" defer></script>
 </body>
 </html>
