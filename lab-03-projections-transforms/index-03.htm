@@ -16,12 +16,18 @@
       height: auto;
       border: 1px solid #777;
     }
+
+    button {
+      margin: 12px 0;
+      padding: 8px 12px;
+    }
   </style>
 </head>
 <body>
   <main>
     <a href="../index.html">Повернутися до меню лабораторних робіт</a>
     <h1> Проекції та перетворення</h1>
+    <button id="projection-toggle" type="button">Перемкнути на перспективну проєкцію</button>
     <canvas id="webgl-canvas" width="640" height="480" aria-label="Полотно WebGL"></canvas>
     <p id="status" role="status">Ініціалізація WebGL…</p>
   </main>

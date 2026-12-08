@@ -8,6 +8,11 @@ if (!(statusMessage instanceof HTMLElement)) {
   throw new Error("Не знайдено елемент status для повідомлень.");
 }
 
+const projectionButton = document.getElementById("projection-toggle");
+if (!(projectionButton instanceof HTMLButtonElement)) {
+  throw new Error("Не знайдено кнопку перемикання проєкції.");
+}
+
 // Буфер глибини: окреме значення для кожного пікселя
 const gl = canvas.getContext("webgl", { depth: true });
 if (!gl) {
@@ -19,12 +24,13 @@ if (!gl) {
 const vertexShaderSource = `
   attribute vec3 aPosition;
   attribute vec3 aColor;
+  uniform mat4 uModelMatrix;
   uniform mat4 uViewMatrix;
   uniform mat4 uProjectionMatrix;
   varying vec3 vColor;
 
   void main() {
-    gl_Position = uProjectionMatrix * uViewMatrix * vec4(aPosition, 1.0);
+    gl_Position = uProjectionMatrix * uViewMatrix * uModelMatrix * vec4(aPosition, 1.0);
     vColor = aColor;
   }
 `;
@@ -142,14 +148,56 @@ function createOrthographicMatrix(left, right, bottom, top, near, far) {
   ]);
 }
 
+// Створюємо матрицю перспективної проєкції за кутом огляду та межами глибини.
+function createPerspectiveMatrix(fieldOfViewRadians, aspect, near, far) {
+  if (fieldOfViewRadians <= 0 || fieldOfViewRadians >= Math.PI || aspect <= 0 || near <= 0 || far <= near) {
+    throw new Error("Параметри перспективної проєкції мають бути в допустимих межах.");
+  }
+
+  const focalLength = 1 / Math.tan(fieldOfViewRadians / 2);
+  const depthRange = near - far;
+
+  return new Float32Array([
+    focalLength / aspect, 0, 0, 0,
+    0, focalLength, 0, 0,
+    0, 0, (far + near) / depthRange, -1,
+    0, 0, (2 * far * near) / depthRange, 0
+  ]);
+}
+
+// Об'єднуємо масштабування, поворот навколо Z та переміщення в одну матрицю моделі.
+function createModelMatrix(translation, rotationRadians, scale) {
+  const cosine = Math.cos(rotationRadians);
+  const sine = Math.sin(rotationRadians);
+
+  return new Float32Array([
+    cosine * scale[0], sine * scale[0], 0, 0,
+    -sine * scale[1], cosine * scale[1], 0, 0,
+    0, 0, scale[2], 0,
+    translation[0], translation[1], translation[2], 1
+  ]);
+}
+
+// Початкові значення перетворення
+const modelTranslation = [0.12, 0, 0];
+const modelRotationRadians = 20 * Math.PI / 180;
+const modelScale = [0.85, 0.85, 0.85];
+const modelMatrix = createModelMatrix(modelTranslation, modelRotationRadians, modelScale);
+
 const viewMatrix = createLookAtMatrix([4, 4, 4], [0, 0, 0], [0, 1, 0]);
 const viewHeight = 4;
 const viewWidth = viewHeight * canvas.width / canvas.height;
-const projectionMatrix = createOrthographicMatrix(
+const orthographicProjectionMatrix = createOrthographicMatrix(
   -viewWidth / 2,
   viewWidth / 2,
   -viewHeight / 2,
   viewHeight / 2,
+  1,
+  10
+);
+const perspectiveProjectionMatrix = createPerspectiveMatrix(
+  45 * Math.PI / 180,
+  canvas.width / canvas.height,
   1,
   10
 );
@@ -161,13 +209,18 @@ gl.useProgram(program);
 // Знаходимо в програмі шейдерів входи для позицій і кольорів вершин.
 const positionLocation = gl.getAttribLocation(program, "aPosition");
 const colorLocation = gl.getAttribLocation(program, "aColor");
+const modelMatrixLocation = gl.getUniformLocation(program, "uModelMatrix");
 const viewMatrixLocation = gl.getUniformLocation(program, "uViewMatrix");
 const projectionMatrixLocation = gl.getUniformLocation(program, "uProjectionMatrix");
 
-if (positionLocation < 0 || colorLocation < 0 ||
-  viewMatrixLocation === null || projectionMatrixLocation === null
+if (
+  positionLocation < 0 ||
+  colorLocation < 0 ||
+  modelMatrixLocation === null ||
+  viewMatrixLocation === null ||
+  projectionMatrixLocation === null
 ) {
-  throw new Error("Не вдалося знайти атрибути вершин або матриці виду та проєкції.");
+  throw new Error("Не вдалося знайти атрибути вершин або одну з матриць перетворення.");
 }
 
 // Буфер
@@ -192,9 +245,9 @@ gl.enableVertexAttribArray(positionLocation);
 gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, vertexStride, 3 * bytesPerFloat);
 gl.enableVertexAttribArray(colorLocation);
 
-// Передаємо в шейдер положення камери та ортографічну проєкцію.
+// Передаємо в шейдер матриці моделі, виду та ортографічної проєкції.
+gl.uniformMatrix4fv(modelMatrixLocation, false, modelMatrix);
 gl.uniformMatrix4fv(viewMatrixLocation, false, viewMatrix);
-gl.uniformMatrix4fv(projectionMatrixLocation, false, projectionMatrix);
 
 // Глибина
 gl.enable(gl.DEPTH_TEST);
@@ -204,11 +257,34 @@ gl.clearDepth(1.0);
 gl.viewport(0, 0, canvas.width, canvas.height);
 gl.clearColor(0.08, 0.12, 0.22, 1.0);
 
-// `|` — побітове «або»
-gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-gl.drawArrays(gl.TRIANGLES, 0, cubeVertices.length / 6);
+let isPerspective = false;
 
-statusMessage.textContent = "Кольоровий куб відображено в ортографічній проєкції.";
+// Очищаємо полотно й перемальовуємо куб з активною матрицею проєкції.
+function drawScene() {
+  const activeProjectionMatrix = isPerspective
+    ? perspectiveProjectionMatrix
+    : orthographicProjectionMatrix;
+
+  gl.uniformMatrix4fv(projectionMatrixLocation, false, activeProjectionMatrix);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES, 0, cubeVertices.length / 6);
+
+  statusMessage.textContent = isPerspective
+    ? "Режим: перспективна проєкція."
+    : "Режим: ортографічна проєкція.";
+  projectionButton.textContent = isPerspective
+    ? "Перемкнути на ортографічну проєкцію"
+    : "Перемкнути на перспективну проєкцію";
+}
+
+// Перемикаємо проєкцію та перемальовуємо ту саму сцену.
+projectionButton.addEventListener("click", () => {
+  isPerspective = !isPerspective;
+  drawScene();
+});
+
+// Починаємо з ортографічного режиму.
+drawScene();
 
 // Створюємо й компілюємо шейдер
 function createShader(glContext, shaderType, source) {
