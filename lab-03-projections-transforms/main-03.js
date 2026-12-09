@@ -148,7 +148,7 @@ function createOrthographicMatrix(left, right, bottom, top, near, far) {
   ]);
 }
 
-// Створюємо матрицю перспективної проєкції за кутом огляду та межами глибини.
+// Матриця перспективної проєкції за кутом огляду та межами глибини.
 function createPerspectiveMatrix(fieldOfViewRadians, aspect, near, far) {
   if (fieldOfViewRadians <= 0 || fieldOfViewRadians >= Math.PI || aspect <= 0 || near <= 0 || far <= near) {
     throw new Error("Параметри перспективної проєкції мають бути в допустимих межах.");
@@ -165,7 +165,7 @@ function createPerspectiveMatrix(fieldOfViewRadians, aspect, near, far) {
   ]);
 }
 
-// Об'єднуємо масштабування, поворот навколо Z та переміщення в одну матрицю моделі.
+// Матриця моделді = переміщення + поворот + масштабування
 function createModelMatrix(translation, rotationRadians, scale) {
   const cosine = Math.cos(rotationRadians);
   const sine = Math.sin(rotationRadians);
@@ -182,7 +182,7 @@ function createModelMatrix(translation, rotationRadians, scale) {
 const modelTranslation = [0.12, 0, 0];
 const modelRotationRadians = 20 * Math.PI / 180;
 const modelScale = [0.85, 0.85, 0.85];
-const modelMatrix = createModelMatrix(modelTranslation, modelRotationRadians, modelScale);
+const rotationSpeed = 0.8;
 
 const viewMatrix = createLookAtMatrix([4, 4, 4], [0, 0, 0], [0, 1, 0]);
 const viewHeight = 4;
@@ -245,8 +245,7 @@ gl.enableVertexAttribArray(positionLocation);
 gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, vertexStride, 3 * bytesPerFloat);
 gl.enableVertexAttribArray(colorLocation);
 
-// Передаємо в шейдер матриці моделі, виду та ортографічної проєкції.
-gl.uniformMatrix4fv(modelMatrixLocation, false, modelMatrix);
+// Передаємо в шейдер матрицю виду, яка залишається сталою під час анімації.
 gl.uniformMatrix4fv(viewMatrixLocation, false, viewMatrix);
 
 // Глибина
@@ -258,33 +257,43 @@ gl.viewport(0, 0, canvas.width, canvas.height);
 gl.clearColor(0.08, 0.12, 0.22, 1.0);
 
 let isPerspective = false;
+const animationStartTime = performance.now();
 
-// Очищаємо полотно й перемальовуємо куб з активною матрицею проєкції.
-function drawScene() {
-  const activeProjectionMatrix = isPerspective
-    ? perspectiveProjectionMatrix
-    : orthographicProjectionMatrix;
-
-  gl.uniformMatrix4fv(projectionMatrixLocation, false, activeProjectionMatrix);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.drawArrays(gl.TRIANGLES, 0, cubeVertices.length / 6);
-
+// Оновлюємо текст інтерфейсу відповідно до активної проєкції.
+function updateProjectionControls() {
   statusMessage.textContent = isPerspective
-    ? "Режим: перспективна проєкція."
-    : "Режим: ортографічна проєкція.";
+    ? "Куб обертається; режим: перспективна проєкція."
+    : "Куб обертається; режим: ортографічна проєкція.";
   projectionButton.textContent = isPerspective
     ? "Перемкнути на ортографічну проєкцію"
     : "Перемкнути на перспективну проєкцію";
 }
 
-// Перемикаємо проєкцію та перемальовуємо ту саму сцену.
+// Очищаємо полотно, оновлюємо перетворення й малюємо кадр анімації.
+function drawScene(timestamp) {
+  const elapsedSeconds = (timestamp - animationStartTime) / 1000;
+  const currentRotation = modelRotationRadians + elapsedSeconds * rotationSpeed;
+  const currentModelMatrix = createModelMatrix(modelTranslation, currentRotation, modelScale);
+  const activeProjectionMatrix = isPerspective
+    ? perspectiveProjectionMatrix
+    : orthographicProjectionMatrix;
+
+  gl.uniformMatrix4fv(modelMatrixLocation, false, currentModelMatrix);
+  gl.uniformMatrix4fv(projectionMatrixLocation, false, activeProjectionMatrix);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES, 0, cubeVertices.length / 6);
+  requestAnimationFrame(drawScene);
+}
+
+// Перемикаємо проєкцію; наступний кадр анімації перемалює сцену в новому режимі.
 projectionButton.addEventListener("click", () => {
   isPerspective = !isPerspective;
-  drawScene();
+  updateProjectionControls();
 });
 
-// Починаємо з ортографічного режиму.
-drawScene();
+// Показуємо початковий режим і запускаємо безперервне малювання кадрів.
+updateProjectionControls();
+requestAnimationFrame(drawScene);
 
 // Створюємо й компілюємо шейдер
 function createShader(glContext, shaderType, source) {
