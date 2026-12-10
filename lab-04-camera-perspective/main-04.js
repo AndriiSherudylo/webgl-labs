@@ -377,8 +377,31 @@ function multiplyMatricesColumnMajor(first, second) {
   return result;
 }
 
+// Створюємо матрицю переміщення для положення кришки відносно осі відкриття.
+function createTranslationMatrix(tx, ty, tz) {
+  return new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    tx, ty, tz, 1
+  ]);
+}
+
+// Створюємо поворот навколо осі X для відкривання кришки.
+function createRotationXMatrix(radians) {
+  const cosine = Math.cos(radians);
+  const sine = Math.sin(radians);
+
+  return new Float32Array([
+    1, 0, 0, 0,
+    0, cosine, sine, 0,
+    0, -sine, cosine, 0,
+    0, 0, 0, 1
+  ]);
+}
+
 // Малюємо ящик у перспективній сцені з початковим поворотом 30° навколо X і Y.
-function drawCrate() {
+function drawCrate(modelMatrix) {
   const crateProgram = initCrateProgram(gl);
   gl.useProgram(crateProgram);
 
@@ -416,7 +439,6 @@ function drawCrate() {
   gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, vertexStride, 3 * bytesPerFloat);
   gl.enableVertexAttribArray(colorLocation);
 
-  const modelMatrix = createModelMatrix(30 * Math.PI / 180, 30 * Math.PI / 180);
   const viewMatrix = createLookAtMatrix([4, 3, 6], [0, 0, 0], [0, 1, 0]);
   const perspectiveMatrix = createPerspectiveMatrix(
     45 * Math.PI / 180,
@@ -433,7 +455,7 @@ function drawCrate() {
 }
 
 // Малюємо кришку окремою шейдерною програмою.
-function drawLid() {
+function drawLid(modelMatrix) {
   const lidProgram = initLidProgram(gl);
   gl.useProgram(lidProgram);
 
@@ -471,7 +493,6 @@ function drawLid() {
   gl.vertexAttribPointer(colorLocation, 3, gl.FLOAT, false, vertexStride, 3 * bytesPerFloat);
   gl.enableVertexAttribArray(colorLocation);
 
-  const modelMatrix = createModelMatrix(30 * Math.PI / 180, 30 * Math.PI / 180);
   const viewMatrix = createLookAtMatrix([4, 3, 6], [0, 0, 0], [0, 1, 0]);
   const perspectiveMatrix = createPerspectiveMatrix(
     45 * Math.PI / 180,
@@ -487,11 +508,58 @@ function drawLid() {
   gl.drawArrays(gl.TRIANGLES, 0, lidVertices.length / 6);
 }
 
-try {
+let sceneRotationY = 30 * Math.PI / 180;
+let lidOpeningAngle = 0;
+const sceneRotationX = 30 * Math.PI / 180;
+const angleStep = 5 * Math.PI / 180;
+
+// Перемальовуємо ящик і кришку після кожної стрілки клавіатури.
+function renderScene() {
+  const sceneModelMatrix = createModelMatrix(sceneRotationX, sceneRotationY);
+  const hinge = [0, lidCenterY - lidHeight, -lidWidth];
+  const moveToHinge = createTranslationMatrix(hinge[0], hinge[1], hinge[2]);
+  const moveFromHinge = createTranslationMatrix(-hinge[0], -hinge[1], -hinge[2]);
+  // Додатний локальний кут у поточній системі повертає передній край униз,
+  // тому для відкриття вгору передаємо кришці від'ємний кут.
+  const lidRotation = createRotationXMatrix(-lidOpeningAngle);
+  const lidLocalMatrix = multiplyMatricesColumnMajor(
+    moveToHinge,
+    multiplyMatricesColumnMajor(lidRotation, moveFromHinge)
+  );
+  const lidModelMatrix = multiplyMatricesColumnMajor(sceneModelMatrix, lidLocalMatrix);
+
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  drawCrate();
-  drawLid();
-  statusMessage.textContent = "Ящик і кришка відображено.";
+  drawCrate(sceneModelMatrix);
+  drawLid(lidModelMatrix);
+
+  const sceneDegrees = Math.round(sceneRotationY * 180 / Math.PI);
+  const lidDegrees = Math.round(lidOpeningAngle * 180 / Math.PI);
+  statusMessage.textContent =
+    `Ящик і кришка: поворот Y ${sceneDegrees}°; кришка ${lidDegrees}°`;
+}
+
+// Стрілки вліво/вправо повертають ящик і кришку навколо Y.
+// Стрілки вгору/вниз змінюють лише кут відкриття кришки.
+window.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") {
+    sceneRotationY -= angleStep;
+  } else if (event.key === "ArrowRight") {
+    sceneRotationY += angleStep;
+  } else if (event.key === "ArrowUp") {
+    lidOpeningAngle = Math.min(lidOpeningAngle + angleStep, 90 * Math.PI / 180);
+  } else if (event.key === "ArrowDown") {
+    lidOpeningAngle = Math.max(lidOpeningAngle - angleStep, 0);
+  } else {
+    return;
+  }
+
+  event.preventDefault();
+  renderScene();
+});
+
+try {
+  canvas.focus();
+  renderScene();
 } catch (error) {
   statusMessage.textContent = `Не вдалося намалювати ящик із кришкою: ${error.message}`;
   console.error(error);
