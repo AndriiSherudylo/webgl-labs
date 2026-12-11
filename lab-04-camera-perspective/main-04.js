@@ -9,7 +9,7 @@ if (!(statusMessage instanceof HTMLElement)) {
   throw new Error("Не знайдено елемент status для повідомлень.");
 }
 
-function initGL() {
+function initWebGL() {
   const gl = canvas.getContext("webgl", { depth: true });
 
   if (!gl) {
@@ -27,7 +27,7 @@ function initGL() {
   return gl;
 }
 
-const gl = initGL();
+const gl = initWebGL();
 
 // Вершинний шейдер перетворює локальні координати ящика в координати екрану.
 const crateVertexShaderSource = `
@@ -106,7 +106,7 @@ function createShader(glContext, type, source) {
 }
 
 // З'єднуємо вершинний і фрагментний шейдери в одну виконувану програму ящика.
-function initCrateProgram(glContext) {
+function initGL_1(glContext) {
   const vertexShader = createShader(
     glContext,
     glContext.VERTEX_SHADER,
@@ -142,7 +142,7 @@ function initCrateProgram(glContext) {
 }
 
 // Створюємо окрему шейдерну програму для кришки.
-function initLidProgram(glContext) {
+function initGL_2(glContext) {
   const vertexShader = createShader(
     glContext,
     glContext.VERTEX_SHADER,
@@ -401,8 +401,8 @@ function createRotationXMatrix(radians) {
 }
 
 // Малюємо ящик у перспективній сцені з початковим поворотом 30° навколо X і Y.
-function drawCrate(modelMatrix) {
-  const crateProgram = initCrateProgram(gl);
+function draw_crate(modelMatrix) {
+  const crateProgram = initGL_1(gl);
   gl.useProgram(crateProgram);
 
   const positionLocation = gl.getAttribLocation(crateProgram, "aPosition");
@@ -455,8 +455,8 @@ function drawCrate(modelMatrix) {
 }
 
 // Малюємо кришку окремою шейдерною програмою.
-function drawLid(modelMatrix) {
-  const lidProgram = initLidProgram(gl);
+function draw_lid(modelMatrix) {
+  const lidProgram = initGL_2(gl);
   gl.useProgram(lidProgram);
 
   const positionLocation = gl.getAttribLocation(lidProgram, "aPosition");
@@ -529,8 +529,8 @@ function renderScene() {
   const lidModelMatrix = multiplyMatricesColumnMajor(sceneModelMatrix, lidLocalMatrix);
 
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  drawCrate(sceneModelMatrix);
-  drawLid(lidModelMatrix);
+  draw_crate(sceneModelMatrix);
+  draw_lid(lidModelMatrix);
 
   const sceneDegrees = Math.round(sceneRotationY * 180 / Math.PI);
   const lidDegrees = Math.round(lidOpeningAngle * 180 / Math.PI);
