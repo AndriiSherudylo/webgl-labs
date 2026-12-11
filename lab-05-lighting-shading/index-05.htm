@@ -3,8 +3,71 @@
 <head>
   <meta charset="UTF-8">
   <title>Лабораторна робота 5</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 24px;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #172033;
+    }
+    main {
+      max-width: 760px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 640px;
+      border: 1px solid #7d8798;
+      background: #dce6ef;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px 18px;
+      max-width: 640px;
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid #ccd5e0;
+      background: white;
+    }
+    label {
+      display: grid;
+      grid-template-columns: 1fr 60px;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type="range"] {
+      grid-column: 1 / 3;
+    }
+    #status {
+      min-height: 20px;
+      font-weight: bold;
+    }
+  </style>
 </head>
 <body>
-  <a href="../index.html">Повернутися до меню лабораторних робіт</a>
+  <main>
+    <a href="../index.html">Повернутися до меню лабораторних робіт</a>
+    <h1>Освітлення та затінення (модель Фонга)</h1>
+    <canvas id="canvas" width="640" height="480" aria-label="Полотно WebGL з освітленою сферою"></canvas>
+    <section class="controls" aria-label="Параметри освітлення">
+      <label>Світло X <input id="lightX" type="range" min="-5" max="5" step="0.1" value="3"></label>
+      <label>Світло Y <input id="lightY" type="range" min="-5" max="5" step="0.1" value="4"></label>
+      <label>Світло Z <input id="lightZ" type="range" min="-1" max="7" step="0.1" value="4"></label>
+      <label>Навколишнє світло <input id="ambient" type="range" min="0" max="0.5" step="0.01" value="0.12"></label>
+      <label>Інтенсивність <input id="intensity" type="range" min="0.2" max="2" step="0.1" value="1"></label>
+      <label>Ступінь блику <input id="shininess" type="range" min="4" max="96" step="1" value="32"></label>
+      <label>Дифузне відбиття <input id="diffuseCoefficient" type="range" min="0" max="1" step="0.01" value="0.85"></label>
+      <label>Дзеркальне відбиття <input id="specularCoefficient" type="range" min="0" max="1" step="0.01" value="0.9"></label>
+      <label>Затухання <input id="attenuation" type="range" min="0" max="0.1" step="0.005" value="0.025"></label>
+      <label>Червоний <input id="red" type="range" min="0" max="1" step="0.01" value="0.25"></label>
+      <label>Зелений <input id="green" type="range" min="0" max="1" step="0.01" value="0.55"></label>
+      <label>Синій <input id="blue" type="range" min="0" max="1" step="0.01" value="1"></label>
+    </section>
+    <p>Клавіші ←/→ — поворот сцени; повзунки — зміна освітлення.</p>
+    <p id="status" role="status">Ініціалізація WebGL…</p>
+  </main>
+  <script src="main-05.js"></script>
 </body>
 </html>
